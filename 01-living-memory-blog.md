@@ -43,8 +43,14 @@ If you are Codex rather than Claude Code, add `--ai "codex exec --skip-git-repo-
 
 The installer copies the scripts to `living-memory/bin/`, writes `living-memory/config.env`,
 creates `drops/ days/ posts/ site/ logs/`, and schedules the nightly job at **2:30am** via
-launchd (on Linux it prints the cron line instead; on Windows see the README). Show me its
-output.
+launchd on a Mac, or **Task Scheduler** on Windows (on Linux it prints the cron line instead).
+Show me its output.
+
+**On Windows:** run both commands above in **Git Bash** (it comes with Git for Windows). The kit
+finds Python on its own (`python3`, `python` or `py -3`) and fixes Windows paths itself. Then check
+two things in Git Bash before you go on: `python --version` works, and `claude --version` works.
+If `claude` isn't found, install Claude for the command line and sign in once, because the
+nightly job calls it.
 
 **STEP 3** — Ask me ONE question and wait: **"Do you use Telegram?"**
 
