@@ -67,6 +67,9 @@ else
   printf 'BRAIN_DIR="%s"\nME_NAME="Tester"\nSITE_TITLE="Test"\n' "$BRAIN" > "$LM/config.env"
 fi
 LM="$BRAIN/living-memory"
+# config.env wins over the environment, so point it at the stand-in AI.
+sed -i.bak "s|^AI_CMD=.*|AI_CMD=\"bash '$STUB'\"|" "$LM/config.env" && rm -f "$LM/config.env.bak"
+grep -q '^AI_CMD=' "$LM/config.env" || echo "AI_CMD=\"bash '$STUB'\"" >> "$LM/config.env"
 
 AI_CMD="bash '$STUB'" bash "$LM/bin/nightly.sh" "$DAY" > "$T/nightly.out" 2>&1
 echo "----- nightly output"; cat "$T/nightly.out"; echo "-----"
