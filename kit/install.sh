@@ -5,7 +5,7 @@
 #                       [--hour 2] [--minute 30] [--telegram] [--title "Steve's Living Memory"]
 #
 # What it does (all inside your brain folder, nothing else on your machine is touched except
-# one launchd job file in ~/Library/LaunchAgents):
+# one launchd job file in ~/Library/LaunchAgents on a Mac, or one Task Scheduler job on Windows):
 #   <brain>/living-memory/bin/        the scripts + prompts (a copy — safe to update later)
 #   <brain>/living-memory/config.env  where your brain is, which AI to call, your name
 #   <brain>/living-memory/drops/ days/ posts/ site/ logs/
@@ -60,6 +60,20 @@ if [ "$(uname)" = "Darwin" ]; then
     launchctl bootstrap "gui/$(id -u)" "$T"
     echo "telegram poller scheduled: every 60s -> $T   (needs $LM/telegram.env with TELEGRAM_TOKEN=...)"
   fi
+elif case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) true;; *) false;; esac; then
+  # Windows (Git Bash): a tiny .cmd wrapper + a Task Scheduler job. StartWhenAvailable = if the
+  # computer was off or asleep at the set time, it runs as soon as it's next on.
+  BASH_WIN="$(cygpath -w "$(command -v bash)")"
+  CMD="$LM/bin/nightly.cmd"
+  printf '@echo off\r\n"%s" -l "%s" >> "%s\\task.log" 2>&1\r\n' \
+    "$BASH_WIN" "$(cygpath -m "$LM/bin/nightly.sh")" "$(cygpath -w "$LM/logs")" > "$CMD"
+  AT="$(printf '%02d:%02d' "$HOUR" "$MIN")"
+  if powershell.exe -NoProfile -NonInteractive -Command "\$a = New-ScheduledTaskAction -Execute '$(cygpath -w "$CMD")'; \$t = New-ScheduledTaskTrigger -Daily -At '$AT'; \$s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; Register-ScheduledTask -TaskName 'LivingMemoryNightly' -Action \$a -Trigger \$t -Settings \$s -Force | Out-Null"; then
+    echo "nightly job scheduled: every day at $AT -> Task Scheduler 'LivingMemoryNightly' ($CMD)"
+  else
+    echo "WARN could not create the Task Scheduler job. Open Task Scheduler -> Create Basic Task -> Daily $AT -> Start a program: $(cygpath -w "$CMD")"
+  fi
+  if [ "$TG" = "1" ]; then echo "telegram poller: not scheduled on Windows yet — run it by hand: python '$LM/bin/telegram-poller.py' --once"; fi
 else
   echo "Not macOS — schedule it yourself (see README 'Windows / Linux'):"
   echo "  cron:  $MIN $HOUR * * * /bin/bash '$LM/bin/nightly.sh' >> '$LM/logs/cron.log' 2>&1"

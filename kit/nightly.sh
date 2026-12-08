@@ -27,6 +27,28 @@ ME_NAME="${ME_NAME:-ME}"
 export LM_DIR="$LM"
 export LM_SITE_TITLE="${SITE_TITLE:-Living Memory}"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PYTHONUTF8=1                          # Windows: read/write every file as UTF-8
+
+# Windows (Git Bash): native Python can't read /c/Users/... paths, so hand it C:/Users/...
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if command -v cygpath >/dev/null 2>&1; then
+      BIN="$(cygpath -m "$BIN")"; LM="$(cygpath -m "$LM")"; BRAIN_DIR="$(cygpath -m "$BRAIN_DIR")"
+      export LM_DIR="$LM"
+    fi;;
+esac
+
+# Python: "python3" on Mac/Linux; on Windows usually "python" ("python3" is often a Store stub).
+pick_py() {
+  local c
+  for c in python3 python "py -3"; do
+    if $c -c "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then
+      echo "$c"; return
+    fi
+  done
+  echo python3
+}
+PY="${PYTHON:-$(pick_py)}"
 
 if [ -n "${1:-}" ]; then DAY="$1"
 else DAY="$(date -v-1d '+%Y-%m-%d' 2>/dev/null || date -d 'yesterday' '+%Y-%m-%d')"; fi
@@ -47,16 +69,16 @@ ai() {  # ai <outfile> <input files...>
   sed -e '1{/^```/d;}' -e '${/^```$/d;}' "$out.tmp" > "$out"; rm -f "$out.tmp"
 }
 
-say "=== nightly $DAY start (brain=$BRAIN_DIR ai='$AI_CMD')"
+say "=== nightly $DAY start (brain=$BRAIN_DIR ai='$AI_CMD' python='$PY')"
 
 # 1. RECORD — always
-python3 "$BIN/collect.py" --day "$DAY" --out "$D/record.md" \
+$PY "$BIN/collect.py" --day "$DAY" --out "$D/record.md" \
   --aios-dir "$(dirname "$BRAIN_DIR")" --drops "$LM/drops/$DAY" --me "$ME_NAME" \
   ${TRANSCRIPT_GLOB:+--projects-glob "$TRANSCRIPT_GLOB"} 2>>"$RUN" | tee -a "$RUN"
 if grep -q '^_Nothing recorded this day._' "$D/record.md"; then
   say "EMPTY day — nothing to harvest; rebuilding site only"
-  python3 "$BIN/build-site.py" | tee -a "$RUN"
-  [ -d "$VM" ] && python3 "$BIN/canon-index.py" --brain "$BRAIN_DIR" | tee -a "$RUN"
+  $PY "$BIN/build-site.py" | tee -a "$RUN"
+  [ -d "$VM" ] && $PY "$BIN/canon-index.py" --brain "$BRAIN_DIR" | tee -a "$RUN"
   say "=== nightly $DAY done (empty)"; exit 0
 fi
 
@@ -71,7 +93,7 @@ else say "WARN harvest failed (AI call) — record.md is safe; continuing"; fi
 if [ -d "$VM" ] && [ -s "$D/harvest.md" ] && ! grep -q '^HARVEST=empty' "$D/harvest.md"; then
   if [ -f "$D/fold-receipt.md" ] && [ "${FORCE:-0}" != "1" ]; then say "fold exists — skip"
   elif ai "$D/fold.md" "$BIN/prompts/fold.md" "$D/harvest.md" "$D/record.md"; then
-    python3 "$BIN/verify-quotes.py" "$D/fold.md" "$D/record.md" \
+    $PY "$BIN/verify-quotes.py" "$D/fold.md" "$D/record.md" \
       --ledger "$VM/decisions-ledger.md" --facts "$VM/facts.md" \
       --receipt "$D/fold-receipt.md" --day "$DAY" | tee -a "$RUN"
   else say "WARN fold failed (AI call) — nothing appended"; fi
@@ -88,7 +110,7 @@ elif [ -s "$D/harvest.md" ] && ! grep -q '^HARVEST=empty' "$D/harvest.md"; then
     ls "$LM/drops/$DAY" 2>/dev/null | grep -iE '\.(jpe?g|png|webp|gif|mp4|mov|m4v|webm)$' | sed 's/^/photo file: /'
     if [ -f "$D/fold-receipt.md" ]; then echo; echo "# Saved from this day (rulings / decisions / facts — verified)"; sed -n '/^## Kept/,/^## Dropped/p' "$D/fold-receipt.md" | grep '^- '; fi
     echo; echo "# Prior posts index (slug | title | people | places | tags)"
-    python3 - "$LM/posts" "$DAY" <<'PY'
+    $PY - "$LM/posts" "$DAY" <<'PY'
 import os, re, sys
 posts, day = sys.argv[1], sys.argv[2]
 def fm(p):
@@ -105,12 +127,12 @@ for f in sorted(os.listdir(posts), reverse=True)[:80]:
 PY
   } > "$D/.post-input.md"
   if ai "$D/post.md" "$BIN/prompts/post.md" "$D/.post-input.md"; then
-    python3 "$BIN/post-save.py" "$D/post.md" --posts "$LM/posts" --day "$DAY" ${FORCE:+--force} | tee -a "$RUN"
+    $PY "$BIN/post-save.py" "$D/post.md" --posts "$LM/posts" --day "$DAY" ${FORCE:+--force} | tee -a "$RUN"
   else say "WARN post failed (AI call) — no post tonight; harvest + record are safe"; fi
   rm -f "$D/.post-input.md"
 else say "no harvest — no post"; fi
 
 # 5. SITE + 6. CANON
-python3 "$BIN/build-site.py" | tee -a "$RUN"
-[ -d "$VM" ] && python3 "$BIN/canon-index.py" --brain "$BRAIN_DIR" | tee -a "$RUN"
+$PY "$BIN/build-site.py" | tee -a "$RUN"
+[ -d "$VM" ] && $PY "$BIN/canon-index.py" --brain "$BRAIN_DIR" | tee -a "$RUN"
 say "=== nightly $DAY done"

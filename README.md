@@ -110,10 +110,16 @@ Standard library Python + bash. No pip, no npm, no accounts.
 
 ## Windows / Linux
 
-The scripts are portable; only the scheduler differs. `install.sh` prints the cron lines on
-Linux. On Windows, use Task Scheduler → "Create Basic Task" → Daily → Action:
-`bash "<brain>/living-memory/bin/nightly.sh"` (Git Bash or WSL). Claude Code's transcripts
-live in `~/.claude/projects/` on every platform.
+**Windows** works out of the box from **Git Bash** (comes with Git for Windows). `install.sh`
+writes `living-memory/bin/nightly.cmd` and registers a Task Scheduler job, **LivingMemoryNightly**,
+that runs it daily (and as soon as the computer is next on, if it was off). The scripts pick
+whichever Python works (`python3`, `python`, or `py -3`; override with `PYTHON=...`) and convert
+Git Bash paths (`/c/Users/...`) to the `C:/Users/...` form Windows Python reads. The nightly job
+calls `claude -p`, so Claude for the command line must be installed and signed in.
+Tested on GitHub's `windows-latest` runner — see `.github/workflows/windows-test.yml`.
+
+**Linux:** `install.sh` prints the cron line to add. Claude Code's transcripts live in
+`~/.claude/projects/` on every platform.
 
 ---
 

@@ -1,0 +1,23 @@
+name: kit end-to-end
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash   # Git Bash on Windows, the same shell members use
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show tools
+        run: |
+          uname -a
+          for c in python3 python "py -3"; do echo "$c -> $($c --version 2>&1 | head -1)"; done
+      - name: Install + nightly + scheduler
+        run: bash tests/e2e.sh ${{ matrix.os == 'windows-latest' && '--install' || '' }}
